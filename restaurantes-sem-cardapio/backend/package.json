@@ -1,0 +1,21 @@
+{
+  "name": "restaurantes-sem-cardapio-backend",
+  "version": "1.0.0",
+  "description": "Backend para buscar estabelecimentos sem cardápio online",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js"
+  },
+  "keywords": ["restaurantes", "cardapio", "api"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "axios": "^1.6.0",
+    "cheerio": "^1.0.0-rc.12",
+    "dotenv": "^16.0.3",
+    "cors": "^2.8.5"
+  }
+}
