@@ -18,41 +18,54 @@ router.get('/search', async (req, res) => {
     const places = await searchPlaces(location, type);
     console.log(`✅ Encontrados ${places.length} estabelecimentos`);
 
-    const placesWithoutMenu = [];
+    const allPlaces = [];
 
     for (const place of places) {
-      console.log(`🔎 Verificando: ${place.name}`);
+      console.log(`\n🔎 Verificando: ${place.name}`);
 
       const menuInfo = await hasOnlineMenu(place);
 
-      if (!menuInfo.hasMenu) {
-        console.log(`  → Detectando redes sociais...`);
-        const socialMedia = await detectSocialMedia(place.name);
+      // Detecção de redes sociais desabilitada
+      // const socialMedia = await detectSocialMedia(place.name);
 
-        placesWithoutMenu.push({
-          ...place,
-          menuPlatform: menuInfo.platform,
-          socialMedia: socialMedia,
-          reason: menuInfo.platform
-            ? `Usa ${menuInfo.platform} para cardápio`
-            : 'Sem cardápio online detectado'
-        });
+      // Determinar status do cardápio
+      let status = 'sem_cardapio';
+      let reason = 'Sem cardápio online detectado';
 
-        if (menuInfo.platform) {
-          console.log(`✓ ${place.name} - Usa ${menuInfo.platform}`);
-        } else {
-          console.log(`✓ ${place.name} - SEM cardápio online`);
-        }
+      if (menuInfo.hasMenu) {
+        status = 'tem_cardapio';
+        reason = 'Tem cardápio em plataforma de delivery ou redes sociais';
+      } else if (menuInfo.platform) {
+        status = 'plataforma_menu';
+        reason = `Usa ${menuInfo.platform} para cardápio`;
+      }
+
+      allPlaces.push({
+        ...place,
+        status: status,
+        menuPlatform: menuInfo.platform,
+        socialMedia: null, // Desabilitado
+        reason: reason
+      });
+
+      // Log do resultado
+      if (menuInfo.hasMenu) {
+        console.log(`  ℹ️ ${place.name} - TEM cardápio online (delivery/redes sociais)`);
+      } else if (menuInfo.platform) {
+        console.log(`  ℹ️ ${place.name} - Usa ${menuInfo.platform}`);
       } else {
-        console.log(`✗ ${place.name} - TEM cardápio online (delivery/redes sociais)`);
+        console.log(`  ℹ️ ${place.name} - SEM cardápio online`);
       }
     }
 
-    console.log(`\n📊 Total sem cardápio/com plataforma digital: ${placesWithoutMenu.length}/${places.length}`);
+    console.log(`\n📊 Total de estabelecimentos: ${allPlaces.length}`);
+    console.log(`   - Com delivery/redes sociais: ${allPlaces.filter(p => p.status === 'tem_cardapio').length}`);
+    console.log(`   - Com plataforma de menu: ${allPlaces.filter(p => p.status === 'plataforma_menu').length}`);
+    console.log(`   - Sem cardápio: ${allPlaces.filter(p => p.status === 'sem_cardapio').length}`);
 
     res.json({
-      total: placesWithoutMenu.length,
-      places: placesWithoutMenu
+      total: allPlaces.length,
+      places: allPlaces
     });
 
   } catch (error) {

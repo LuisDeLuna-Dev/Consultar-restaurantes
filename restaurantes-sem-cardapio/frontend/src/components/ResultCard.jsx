@@ -1,7 +1,14 @@
 import { useState } from 'react';
+import { isPlaceContacted, togglePlaceContacted } from '../utils/contactedPlaces';
 
 function ResultCard({ place }) {
   const [expanded, setExpanded] = useState(false);
+  const [contacted, setContacted] = useState(isPlaceContacted(place));
+
+  const handleToggleContacted = () => {
+    togglePlaceContacted(place);
+    setContacted(!contacted);
+  };
 
   const googleMapsUrl = place.location
     ? `https://www.google.com/maps/search/?api=1&query=${place.location.lat},${place.location.lng}`
@@ -26,19 +33,30 @@ function ResultCard({ place }) {
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow">
+    <div className={`bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-all ${contacted ? 'opacity-60 border-2 border-gray-400' : ''}`}>
       <div className="p-6">
         <div className="flex items-start justify-between mb-3">
           <h3 className="text-xl font-bold text-gray-800 flex-1">{place.name}</h3>
-          {place.menuPlatform ? (
-            <span className="bg-blue-100 text-blue-800 text-xs font-semibold px-2 py-1 rounded ml-2 whitespace-nowrap">
-              {place.menuPlatform}
-            </span>
-          ) : (
-            <span className="bg-green-100 text-green-800 text-xs font-semibold px-2 py-1 rounded ml-2 whitespace-nowrap">
-              SEM CARDÁPIO
-            </span>
-          )}
+          <div className="flex flex-col gap-1 ml-2">
+            {place.status === 'tem_cardapio' ? (
+              <span className="bg-red-100 text-red-800 text-xs font-semibold px-2 py-1 rounded whitespace-nowrap">
+                TEM CARDÁPIO
+              </span>
+            ) : place.status === 'plataforma_menu' ? (
+              <span className="bg-blue-100 text-blue-800 text-xs font-semibold px-2 py-1 rounded whitespace-nowrap">
+                {place.menuPlatform}
+              </span>
+            ) : (
+              <span className="bg-green-100 text-green-800 text-xs font-semibold px-2 py-1 rounded whitespace-nowrap">
+                SEM CARDÁPIO
+              </span>
+            )}
+            {contacted && (
+              <span className="bg-gray-600 text-white text-xs font-semibold px-2 py-1 rounded whitespace-nowrap text-center">
+                ✓ CONTATADO
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="mb-3">
@@ -90,31 +108,55 @@ function ResultCard({ place }) {
           )}
         </div>
 
-        <div className="flex gap-2">
-          <a
-            href={googleMapsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold py-2 px-4 rounded text-center transition-colors"
-          >
-            Ver no Maps
-          </a>
+        <div className="flex flex-col gap-2">
+          <div className="flex gap-2">
+            <a
+              href={googleMapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold py-2 px-4 rounded text-center transition-colors"
+            >
+              Ver no Maps
+            </a>
+            <button
+              onClick={() => setExpanded(!expanded)}
+              className="bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm font-semibold py-2 px-4 rounded transition-colors"
+            >
+              {expanded ? 'Menos' : 'Detalhes'}
+            </button>
+          </div>
           <button
-            onClick={() => setExpanded(!expanded)}
-            className="bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm font-semibold py-2 px-4 rounded transition-colors"
+            onClick={handleToggleContacted}
+            className={`w-full text-sm font-semibold py-2 px-4 rounded transition-colors ${
+              contacted
+                ? 'bg-gray-500 hover:bg-gray-600 text-white'
+                : 'bg-green-500 hover:bg-green-600 text-white'
+            }`}
           >
-            {expanded ? 'Menos' : 'Detalhes'}
+            {contacted ? '✓ Contatado - Clique para desmarcar' : 'Marcar como Contatado'}
           </button>
         </div>
 
         {expanded && (
           <div className="mt-4 pt-4 border-t border-gray-200">
             <h4 className="font-semibold text-gray-700 mb-2">Informações:</h4>
-            {place.menuPlatform ? (
+            {place.status === 'tem_cardapio' ? (
+              <>
+                <div className="bg-red-50 border border-red-200 rounded p-3 mb-2">
+                  <p className="text-sm text-red-800 font-semibold">
+                    ✓ Já possui cardápio online em plataformas de delivery ou redes sociais
+                  </p>
+                </div>
+                <ul className="text-sm text-gray-600 space-y-1">
+                  <li>• Encontrado em iFood, Rappi, Uber Eats ou similar</li>
+                  <li>• OU tem cardápio disponível em redes sociais</li>
+                </ul>
+              </>
+            ) : place.status === 'plataforma_menu' ? (
               <>
                 <div className="bg-blue-50 border border-blue-200 rounded p-3 mb-2">
                   <p className="text-sm text-blue-800 font-semibold">
-                    📱 Este estabelecimento usa <strong>{place.menuPlatform}</strong> para cardápio digital
+                    📱 Usa <strong>{place.menuPlatform}</strong> para cardápio digital
                   </p>
                 </div>
                 <ul className="text-sm text-gray-600 space-y-1">
@@ -125,11 +167,16 @@ function ResultCard({ place }) {
               </>
             ) : (
               <>
+                <div className="bg-green-50 border border-green-200 rounded p-3 mb-2">
+                  <p className="text-sm text-green-800 font-semibold">
+                    💡 Sem presença digital detectada
+                  </p>
+                </div>
                 <ul className="text-sm text-gray-600 space-y-1">
                   <li>✓ Não encontrado em plataformas de delivery</li>
                   <li>✓ Sem cardápio digital detectado</li>
                   <li>✓ Sem menu em redes sociais</li>
-                  <li>💡 Grande oportunidade para digitalização!</li>
+                  <li>🎯 Grande oportunidade para digitalização!</li>
                 </ul>
               </>
             )}

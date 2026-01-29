@@ -47,9 +47,10 @@ export async function detectSocialMedia(placeName) {
 
 async function detectInstagram(placeName) {
   const possibleUsernames = generatePossibleUsernames(placeName);
-  console.log(`  → Tentando ${possibleUsernames.length} variações para Instagram: ${possibleUsernames.slice(0, 3).join(', ')}...`);
+  console.log(`\n  🔍 INSTAGRAM - Testando ${possibleUsernames.length} variações para: "${placeName}"`);
 
-  for (const username of possibleUsernames) {
+  for (let i = 0; i < possibleUsernames.length; i++) {
+    const username = possibleUsernames[i];
     try {
       const url = `https://www.instagram.com/${username}/`;
 
@@ -68,29 +69,32 @@ async function detectInstagram(placeName) {
       });
 
       if (response.status === 200) {
-        console.log(`    ✓ @${username} existe!`);
-        return `https://www.instagram.com/${username}/`;
+        console.log(`\n  ✅ ENCONTRADO! Instagram: @${username}`);
+        console.log(`     URL: ${url}\n`);
+        return url;
       }
     } catch (error) {
       if (error.response?.status === 404) {
-        console.log(`    ✗ @${username} não existe (404)`);
+        console.log(`    ${i + 1}/${possibleUsernames.length} ✗ @${username} - não existe`);
       } else if (error.code === 'ECONNABORTED') {
-        console.log(`    ⏱️ @${username} timeout`);
+        console.log(`    ${i + 1}/${possibleUsernames.length} ⏱️ @${username} - timeout`);
       } else {
-        console.log(`    ⚠️ @${username} erro: ${error.message}`);
+        console.log(`    ${i + 1}/${possibleUsernames.length} ⚠️ @${username} - erro: ${error.message}`);
       }
       continue;
     }
   }
 
+  console.log(`  ❌ Nenhum perfil do Instagram encontrado para "${placeName}"\n`);
   return null;
 }
 
 async function detectFacebook(placeName) {
   const possibleUsernames = generatePossibleUsernames(placeName);
-  console.log(`  → Tentando ${possibleUsernames.length} variações para Facebook: ${possibleUsernames.slice(0, 3).join(', ')}...`);
+  console.log(`\n  🔍 FACEBOOK - Testando ${possibleUsernames.length} variações para: "${placeName}"`);
 
-  for (const username of possibleUsernames) {
+  for (let i = 0; i < possibleUsernames.length; i++) {
+    const username = possibleUsernames[i];
     try {
       const url = `https://www.facebook.com/${username}`;
 
@@ -109,21 +113,23 @@ async function detectFacebook(placeName) {
       });
 
       if (response.status === 200) {
-        console.log(`    ✓ ${username} existe!`);
-        return `https://www.facebook.com/${username}`;
+        console.log(`\n  ✅ ENCONTRADO! Facebook: ${username}`);
+        console.log(`     URL: ${url}\n`);
+        return url;
       }
     } catch (error) {
       if (error.response?.status === 404) {
-        console.log(`    ✗ ${username} não existe (404)`);
+        console.log(`    ${i + 1}/${possibleUsernames.length} ✗ ${username} - não existe`);
       } else if (error.code === 'ECONNABORTED') {
-        console.log(`    ⏱️ ${username} timeout`);
+        console.log(`    ${i + 1}/${possibleUsernames.length} ⏱️ ${username} - timeout`);
       } else {
-        console.log(`    ⚠️ ${username} erro: ${error.message}`);
+        console.log(`    ${i + 1}/${possibleUsernames.length} ⚠️ ${username} - erro: ${error.message}`);
       }
       continue;
     }
   }
 
+  console.log(`  ❌ Nenhuma página do Facebook encontrada para "${placeName}"\n`);
   return null;
 }
 
@@ -131,16 +137,69 @@ function generatePossibleUsernames(placeName) {
   const normalized = normalizeUsername(placeName);
   const withoutSpaces = normalized.replace(/\s+/g, '');
 
+  const words = placeName.toLowerCase().split(/\s+/);
+  const firstWord = normalizeUsername(words[0]);
+  const lastWord = words.length > 1 ? normalizeUsername(words[words.length - 1]) : '';
+
+  const firstTwoWords = words.length >= 2
+    ? normalizeUsername(words[0] + words[1])
+    : withoutSpaces;
+
+  // Remover palavras comuns de tipos de estabelecimento
+  const commonWords = ['restaurante', 'pizzaria', 'lanchonete', 'padaria', 'doceria', 'confeitaria', 'bar', 'cafe', 'cafeteria', 'hamburgueria', 'churrascaria', 'cantina'];
+  const filteredWords = words.filter(word => !commonWords.includes(normalizeUsername(word)));
+  const withoutCommonWords = filteredWords.map(w => normalizeUsername(w)).join('');
+
+  // Pegar apenas palavras significativas (substantivos próprios, geralmente com maiúscula)
+  const capitalWords = placeName.split(/\s+/).filter(word => word[0] === word[0].toUpperCase() && word.length > 2);
+  const onlyCapitalWords = capitalWords.map(w => normalizeUsername(w)).join('');
+
+  // Últimas 2 palavras (muitas vezes o nome real vem no final)
+  const lastTwoWords = words.length >= 2
+    ? normalizeUsername(words[words.length - 2] + words[words.length - 1])
+    : withoutSpaces;
+
   const variations = [
-    withoutSpaces,
-    withoutSpaces + 'oficial',
+    withoutSpaces,                      // pizzariabellanapoli
+    withoutCommonWords,                 // bellanapoli (sem "pizzaria")
+    onlyCapitalWords,                   // bellanapoli (apenas palavras com maiúscula)
+    firstWord,                          // pizzaria
+    firstTwoWords,                      // pizzariabella
+    lastTwoWords,                       // bellanapoli (últimas 2 palavras)
+    lastWord,                           // napoli
+    firstWord + lastWord,               // pizzarianapoli
+    firstWord + '_' + lastWord,         // pizzaria_napoli
+    withoutCommonWords + 'oficial',     // bellanapolioficial
+    withoutCommonWords + '_oficial',    // bellanapoli_oficial
+    withoutSpaces + 'oficial',          // pizzariabellanapolis + oficial
     withoutSpaces + '_oficial',
     withoutSpaces + '.oficial',
+    normalized.replace(/\s+/g, '_'),    // pizzaria_bella_napoli
+    normalized.replace(/\s+/g, '.'),    // pizzaria.bella.napoli
+    withoutCommonWords.replace(/\s+/g, '_'), // bella_napoli
+    withoutCommonWords.replace(/\s+/g, '.'), // bella.napoli
+    firstWord + 'oficial',
+    firstWord + '_oficial',
+    lastWord + 'oficial',               // napolioficial
     withoutSpaces + 'br',
     withoutSpaces + '_br',
-    normalized.replace(/\s+/g, '_'),
-    normalized.replace(/\s+/g, '.')
+    withoutCommonWords + 'br',
+    firstWord + 'br',
+    withoutSpaces + '_',
+    '_' + withoutSpaces,
+    withoutSpaces.substring(0, 15),
+    withoutCommonWords.substring(0, 15)
   ];
 
-  return [...new Set(variations)].slice(0, 5);
+  const unique = [...new Set(variations)].filter(v => v && v.length >= 3);
+
+  console.log(`    📝 Variações geradas (${unique.length} total):`);
+  unique.slice(0, 15).forEach((v, i) => {
+    console.log(`       ${i + 1}. @${v}`);
+  });
+  if (unique.length > 15) {
+    console.log(`       ... e mais ${unique.length - 15} variações`);
+  }
+
+  return unique.slice(0, 15);
 }

@@ -1,10 +1,22 @@
 import axios from 'axios';
 
 const typeMapping = {
-  'restaurant': ['restaurant', 'fast_food'],
-  'lanchonete': ['cafe', 'fast_food', 'bar'],
-  'doceria': ['bakery', 'confectionery', 'pastry'],
-  'todos': ['restaurant', 'fast_food', 'cafe', 'bar', 'bakery', 'confectionery', 'pastry']
+  'restaurant': {
+    amenity: ['restaurant', 'fast_food'],
+    shop: []
+  },
+  'lanchonete': {
+    amenity: ['cafe', 'fast_food', 'bar'],
+    shop: []
+  },
+  'doceria': {
+    amenity: ['cafe'],
+    shop: ['confectionery', 'pastry', 'bakery', 'chocolate']
+  },
+  'todos': {
+    amenity: ['restaurant', 'fast_food', 'cafe', 'bar'],
+    shop: ['confectionery', 'pastry', 'bakery', 'chocolate']
+  }
 };
 
 export async function searchPlaces(location, type = 'restaurant') {
@@ -20,8 +32,8 @@ export async function searchPlaces(location, type = 'restaurant') {
 
     console.log(`📍 Coordenadas encontradas: ${coordinates.lat}, ${coordinates.lon}`);
 
-    const amenities = typeMapping[type.toLowerCase()] || typeMapping['restaurant'];
-    const places = await searchNearbyPlaces(coordinates, amenities, location);
+    const categories = typeMapping[type.toLowerCase()] || typeMapping['restaurant'];
+    const places = await searchNearbyPlaces(coordinates, categories, location);
 
     console.log(`✅ Encontrados ${places.length} estabelecimentos`);
 
@@ -61,20 +73,30 @@ async function geocodeLocation(location) {
   }
 }
 
-async function searchNearbyPlaces(coordinates, amenities, location) {
+async function searchNearbyPlaces(coordinates, categories, location) {
   try {
     const radius = 2000;
 
-    const amenityFilters = amenities.map(amenity => `node["amenity"="${amenity}"](around:${radius},${coordinates.lat},${coordinates.lon});`).join('\n');
+    // Buscar por amenity (restaurantes, cafés, etc) - tanto node quanto way
+    const amenityFilters = categories.amenity.flatMap(amenity => [
+      `node["amenity"="${amenity}"](around:${radius},${coordinates.lat},${coordinates.lon});`,
+      `way["amenity"="${amenity}"](around:${radius},${coordinates.lat},${coordinates.lon});`
+    ]).join('\n');
+
+    // Buscar por shop (lojas de doces, confeitarias, etc) - tanto node quanto way
+    const shopFilters = categories.shop.flatMap(shop => [
+      `node["shop"="${shop}"](around:${radius},${coordinates.lat},${coordinates.lon});`,
+      `way["shop"="${shop}"](around:${radius},${coordinates.lat},${coordinates.lon});`
+    ]).join('\n');
+
+    const allFilters = [amenityFilters, shopFilters].filter(f => f).join('\n');
 
     const overpassQuery = `
       [out:json][timeout:25];
       (
-        ${amenityFilters}
+        ${allFilters}
       );
-      out body;
-      >;
-      out skel qt;
+      out center;
     `;
 
     const response = await axios.post(
@@ -96,21 +118,27 @@ async function searchNearbyPlaces(coordinates, amenities, location) {
       .filter(element => element.tags && element.tags.name)
       .map(element => {
         const tags = element.tags;
+
+        // Para 'way', usar center.lat e center.lon; para 'node', usar lat e lon
+        const lat = element.lat || element.center?.lat;
+        const lon = element.lon || element.center?.lon;
+
         return {
           id: element.id.toString(),
           name: tags.name,
           address: formatAddress(tags, location),
           rating: 0,
           totalRatings: 0,
-          types: [tags.amenity || 'food'],
+          types: [tags.amenity || tags.shop || 'food'],
           location: {
-            lat: element.lat,
-            lng: element.lon
+            lat: lat,
+            lng: lon
           },
           website: tags.website || tags['contact:website'] || null,
           phone: tags.phone || tags['contact:phone'] || null
         };
-      });
+      })
+      .filter(place => place.location.lat && place.location.lng); // Filtrar apenas lugares com coordenadas válidas
 
     return places;
 
